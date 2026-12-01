@@ -1,0 +1,122 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Mat_V3_L2_RealisticDrizzle
+  m_Shader: {fileID: 4800000, guid: ea4f875d07e32d840ba85fe837058c6c, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords:
+  - _BLUR_QUALITY_HIGH_16TAP
+  - _COORD_MODE_OBJECTSCALEUV
+  - _FLIPBOOK_FRAMEBLEND_ON
+  - _GLASS_PATTERN_TEMPEREDWAVE
+  - _IMPACT_QUALITY_ULTRA_3LAYER
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: 3050
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _FlowRainArray:
+        m_Texture: {fileID: 18700000, guid: b35b1bcb906856e428f5ad82d1134c97, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _FrostMask:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _ImpactSplashTex:
+        m_Texture: {fileID: 2800000, guid: f181181c0d44ced4691c76a47be2a456, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MainTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _BLUR_QUALITY: 3
+    - _BlurAnisotropy: 1
+    - _BlurDepthScale: 0.55
+    - _COORD_MODE: 1
+    - _ChromaticAberration: 0.12
+    - _ChromaticToggle: 0
+    - _CornerGrime: 0
+    - _Cull: 0
+    - _DepthGuard: 0
+    - _DistanceRefractScale: 0.65
+    - _DoublePaneOffset: 0.2
+    - _DropEdgeDarken: 0.28
+    - _DropInnerGlint: 0.29
+    - _DropRimBoost: 0.39
+    - _DropSpecPower: 1
+    - _DropSpecular: 1.24
+    - _EdgeFog: 0.18
+    - _FlipbookEdgeSharpness: 0.72
+    - _FlipbookFrameBlend: 1
+    - _FlowEatImpact: 0.85
+    - _FlowLayerBias: 0
+    - _FlowNormalScale: 0.85
+    - _FlowSpeedScale: 1.5
+    - _FlowStrength: 2
+    - _FlowWipeFeather: 0.68
+    - _FogBlur: 0.012
+    - _FresnelBias: 0.003
+    - _FresnelPower: 5.49
+    - _FrostBacklightGlow: 0
+    - _FrostBlur: 0.0167
+    - _FrostGrain: 0
+    - _GLASS_PATTERN: 1
+    - _GlassAlpha: 0.49
+    - _GlassEdgePower: 5
+    - _GlassPatternAngle: 46
+    - _GlassPatternScale: 1.61
+    - _GlassPatternStrength: 0.64
+    - _GlassRoughness: 0
+    - _IMPACT_QUALITY: 2
+    - _ImpactCluster: 0.62
+    - _ImpactDensity: 1.77
+    - _ImpactHoldRatio: 1.05
+    - _ImpactRate: 1.8
+    - _ImpactRippleRefract: 0.72
+    - _ImpactScale: 0.78
+    - _ImpactSlideChance: 0.42
+    - _ImpactSlideLength: 0.92
+    - _ImpactSplashBoost: 0.72
+    - _ImpactSplashDuration: 0.075
+    - _ImpactStrength: 2
+    - _IridescenceScale: 0.35
+    - _IridescenceStrength: 0
+    - _MaxGrabHDR: 10
+    - _RainAngle: -2
+    - _RainAspect: 1
+    - _RainFadeEnd: 18
+    - _RainFadeStart: 8
+    - _RainFogLink: 0.3
+    - _RainLevel: 2.93
+    - _RainScale: 0.72
+    - _RainSpeed: 1
+    - _ReflectionStrength: 0.31
+    - _Refraction: 0.25
+    - _WetClearFactor: 1
+    - _WindGustSpeed: 1.18
+    - _WindGustStrength: 0.18
+    - _WipeStrength: 0.94
+    - _WipeWetReflectBoost: 0.48
+    - _ZWrite: 0
+    m_Colors:
+    - _FogTint: {r: 0.9, g: 0.94, b: 0.98, a: 0.06}
+    - _GlassEdgeTint: {r: 0.48, g: 0.82, b: 0.78, a: 0.36}
+    - _GlassTint: {r: 1, g: 1, b: 1, a: 1}
+  m_BuildTextureStacks: []

@@ -1,0 +1,50 @@
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+[Mm]emoryCaptures/
+[Rr]ecordings/
+
+# VRChat & VPM local SDK packages (restored automatically via vpm-manifest.json)
+Packages/com.vrchat.*
+Assets/UdonSharp*
+Assets/VRCSDK*
+Assets/SerializedUdonPrograms*
+
+# Exported release packages
+Releases/
+*.unitypackage
+
+# IDE & OS metadata
+.vs/
+.vscode/
+.idea/
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+sysinfo.txt
+Thumbs.db
+.DS_Store
+
+# Houdini & Python caches
+Tools/Houdini22/backup/
+*.hip.bak*
+__pycache__/
+*.py[cod]
