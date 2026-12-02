@@ -13,7 +13,7 @@ Material:
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords:
   - _BLUR_QUALITY_HIGH_16TAP
-  - _COORD_MODE_OBJECTSCALEUV
+  - _COORD_MODE_WORLDPROJECTION
   - _FLIPBOOK_FRAMEBLEND_ON
   - _GLASS_PATTERN_TEMPEREDWAVE
   - _IMPACT_QUALITY_ULTRA_3LAYER
@@ -49,7 +49,7 @@ Material:
     - _BLUR_QUALITY: 3
     - _BlurAnisotropy: 1
     - _BlurDepthScale: 0.55
-    - _COORD_MODE: 1
+    - _COORD_MODE: 2
     - _ChromaticAberration: 0.12
     - _ChromaticToggle: 0
     - _CornerGrime: 0

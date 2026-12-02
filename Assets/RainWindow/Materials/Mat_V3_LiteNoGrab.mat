@@ -12,7 +12,7 @@ Material:
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords:
-  - _COORD_MODE_OBJECTSCALEUV
+  - _COORD_MODE_WORLDPROJECTION
   - _FLIPBOOK_FRAMEBLEND_ON
   - _GLASS_PATTERN_TEMPEREDWAVE
   - _IMPACT_QUALITY_BALANCED_2LAYER
@@ -45,7 +45,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _COORD_MODE: 1
+    - _COORD_MODE: 2
     - _CornerGrime: 0.06
     - _Cull: 0
     - _DoublePaneOffset: 0.2

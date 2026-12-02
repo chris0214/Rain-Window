@@ -30,8 +30,8 @@ public class VRCRainWindowShaderGUI : ShaderGUI
     private static readonly string[] kCoordModeLabels =
     {
         "模型 UV (Mesh UV)",
-        "按物体缩放自适应 (推荐)",
-        "世界坐标投影 (World)"
+        "按物体缩放自适应 (ObjectScale UV)",
+        "世界坐标投影 (推荐 · 自动对齐重力)"
     };
 
     private static readonly string[] kBlurQualityLabels =
@@ -69,6 +69,8 @@ public class VRCRainWindowShaderGUI : ShaderGUI
         material.renderQueue = 3050;
         if (material.HasProperty("_Cull"))
             material.SetFloat("_Cull", 0.0f);
+        if (material.HasProperty("_COORD_MODE"))
+            material.SetFloat("_COORD_MODE", 2.0f);
 
         TryAutoAssignDefaultTextures(material);
         SyncAllKeywords(material);
@@ -198,7 +200,8 @@ public class VRCRainWindowShaderGUI : ShaderGUI
         if (DrawSectionHeader("RainAndSplash", "雨水与水花", true))
         {
             EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-            DrawPopupProp(materialEditor, props, "_COORD_MODE", "坐标方式", kCoordModeLabels, "按物体缩放自适应可在拉伸窗户比例时保持水珠不走形。");
+            DrawPopupProp(materialEditor, props, "_COORD_MODE", "坐标方式", kCoordModeLabels,
+                "默认推荐世界坐标投影，不受模型 UV 旋转、图集裁切或 Plane 缩放影响；移动载具车窗可切回 UV 模式。");
 
             DrawProp(materialEditor, props, "_RainSpeed", "全局速度", "整体雨水播放速度倍率。");
             DrawProp(materialEditor, props, "_RainScale", "整体缩放", "数值越大，玻璃上的水滴分布越细密。");
@@ -930,8 +933,8 @@ public class VRCRainWindowShaderGUI : ShaderGUI
         switch (mode)
         {
             case 0: mat.EnableKeyword("_COORD_MODE_MESHUV"); break;
-            case 2: mat.EnableKeyword("_COORD_MODE_WORLDPROJECTION"); break;
-            default: mat.EnableKeyword("_COORD_MODE_OBJECTSCALEUV"); break;
+            case 1: mat.EnableKeyword("_COORD_MODE_OBJECTSCALEUV"); break;
+            default: mat.EnableKeyword("_COORD_MODE_WORLDPROJECTION"); break;
         }
     }
 

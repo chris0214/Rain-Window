@@ -254,8 +254,8 @@ void BuildRainCoordinates(
     rainUV = float2(baseCoord.x * c - baseCoord.y * s, baseCoord.x * s + baseCoord.y * c);
     rainUV.x *= _RainAspect;
 
-    rainTangentW = rightAxis * c + upAxis * s;
-    rainBinormW  = -rightAxis * s + upAxis * c;
+    rainTangentW = rightAxis * c - upAxis * s;
+    rainBinormW  = rightAxis * s + upAxis * c;
 #else
     float2 baseCoord = i.uvPack.xy;
     float scaleU = max(length(i.worldTangent), 1e-4);
@@ -273,8 +273,8 @@ void BuildRainCoordinates(
 
     float3 tW = i.worldTangent / scaleU;
     float3 bW = i.worldBinorm / scaleV;
-    rainTangentW = tW * c + bW * s;
-    rainBinormW  = -tW * s + bW * c;
+    rainTangentW = tW * c - bW * s;
+    rainBinormW  = tW * s + bW * c;
 #endif
 }
 

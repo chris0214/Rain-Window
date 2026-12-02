@@ -160,7 +160,7 @@ public static class VRCRainWindowDemoBuilder
         string savePath = EditorUtility.SaveFilePanel(
             "导出 VRC Rain Window Release 安装包",
             defaultDir,
-            "VRCRainWindow_v1.0.0",
+            "VRCRainWindow_v1.0.1",
             "unitypackage");
 
         if (string.IsNullOrEmpty(savePath))
@@ -322,7 +322,7 @@ public static class VRCRainWindowDemoBuilder
         if (mat.HasProperty("_Cull")) mat.SetFloat("_Cull", 0.0f);
         VRCRainWindowShaderGUI.ApplyPreset(mat, glassPreset, isGrabPass);
         VRCRainWindowShaderGUI.ApplySplashStyle(mat, splashStyle);
-        VRCRainWindowShaderGUI.SetCoordKeyword(mat, 1);
+        VRCRainWindowShaderGUI.SetCoordKeyword(mat, 2);
         mat.SetFloat("_RainLevel", rainLevel);
         mat.SetFloat("_RainScale", 0.72f);
         mat.SetFloat("_FlowStrength", 1.0f);

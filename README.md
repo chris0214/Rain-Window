@@ -29,6 +29,7 @@
    - 从 GitHub Releases 下载 `.unitypackage` 安装包，在 Unity 中通过 `Assets -> Import Package -> Custom Package...` 导入（或直接将源码仓库里的 `Assets/RainWindow` 复制到工程中）。脚本会自动完成 `Texture2DArray` 贴图导入设置。
    - 直接把 `Assets/RainWindow/Materials/` 里的预设材质拖到窗户模型上即可生效；或者新建材质并选择 `VRChat/RainWindow/TransparentGrabPass`，面板会自动绑定默认 2K 贴图，在面板右上角的 **快速预设** 菜单中可一键切换常见玻璃款式与 `2K / 4K` 贴图精度。
 3. **使用提示**：
+   - **坐标方式**：默认采用 `世界坐标投影 (WorldProjection)`，无论建筑模型的 UV 是否旋转、裁剪图集，或直接用 Unity `Plane` 缩放当窗户，雨滴都会按真实重力垂直下落并保持米制尺寸；若用于会移动的载具车窗（如火车、汽车），在面板中切回 `UV` 模式即可。
    - **渲染队列**：窗外云层建议 `<= 3000`，雨窗保持默认 `3050`，室内靠近窗户的半透明粒子建议设为 `3060` 以上，避免室内粒子被抓屏折射进玻璃里。
    - **景深毛玻璃（`_DepthGuard`）**：该开关依赖相机的 `_CameraDepthTexture`。若 VRChat 场景中没有开启阴影的平行光或深度后处理，相机可能不生成深度图，此时保持关闭即可正常使用均匀磨砂。
    - **Quest 适配**：为 Quest 编译世界时，建议将窗户材质切换至 `VRChat/RainWindow/LiteNoGrab`，并使用 `2K` 贴图档位。
