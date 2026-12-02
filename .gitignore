@@ -8,11 +8,14 @@
 [Mm]emoryCaptures/
 [Rr]ecordings/
 
-# VRChat & VPM local SDK packages (restored automatically via vpm-manifest.json)
-Packages/com.vrchat.*
+# Keep Git repo focused on pure Shader + Baker assets (exclude Unity local project & SDK wrappers)
+Packages/
+ProjectSettings/
 Assets/UdonSharp*
 Assets/VRCSDK*
 Assets/SerializedUdonPrograms*
+Assets/RainWindow/Scenes/
+Assets/RainWindow/Scenes.meta
 
 # Exported release packages
 Releases/

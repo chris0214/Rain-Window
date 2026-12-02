@@ -16,8 +16,8 @@
   - `VRCRainWindowCommon.cginc`：共用的雨水运动、玻璃表面法线与光照计算代码。
 - **Textures/HoudiniRain_V3/**
   - `2K/` 与 `4K/` 两套贴图，分别包含 5 层循环水流贴图（通过 Unity 原生 `Texture2DArray` 切片导入，PC 自动压缩为 BC7，Android 为 ASTC 6×6）和 4 变体 × 16 帧撞击水花图集。
-- **Materials/ & Scenes/**
-  - 预置了微雨清玻、中雨起雾、暴风雨、景深毛玻璃、长虹竖纹、流光水波纹、空心玻璃砖与 Lite 免抓屏材质，以及 6 窗对比演示场景 `RainWindow_V3_Demo.unity`。
+- **Materials/**
+  - 预置了微雨清玻、中雨起雾、暴风雨、景深毛玻璃、长虹竖纹、流光水波纹、空心玻璃砖与 Lite 免抓屏共 8 个可直接拖用的材质球。
 - **Tools/Houdini22/**
   - 生成水流与撞击水花贴图的 Houdini 22 工程文件与 Python 构建脚本，便于按需修改水滴形态并重新烘焙。
 
@@ -26,9 +26,8 @@
 
 1. **环境要求**：Unity `2022.3.22f1`（Built-in 渲染管线，建议 Linear 色彩空间），VRChat Worlds SDK `3.x`。
 2. **导入与使用**：
-   - 将 `Assets/RainWindow` 复制到工程中，脚本会自动完成 `Texture2DArray` 贴图导入设置（不会覆盖或改动当前打开的场景）。
-   - 新建材质并选择 `VRChat/RainWindow/TransparentGrabPass`，面板会自动绑定默认 2K 贴图；可在材质面板右上角的 **快速预设** 菜单中切换常见玻璃款式，或一键切换 `2K / 4K` 贴图精度。
-   - 如需查看完整示例，可打开 `Assets/RainWindow/Scenes/RainWindow_V3_Demo.unity`，或通过顶部菜单 `Tools -> VRChat Rain Window -> 生成 6 窗对比演示场景` 重建演示场景。
+   - 从 GitHub Releases 下载 `.unitypackage` 安装包，在 Unity 中通过 `Assets -> Import Package -> Custom Package...` 导入（或直接将源码仓库里的 `Assets/RainWindow` 复制到工程中）。脚本会自动完成 `Texture2DArray` 贴图导入设置。
+   - 直接把 `Assets/RainWindow/Materials/` 里的预设材质拖到窗户模型上即可生效；或者新建材质并选择 `VRChat/RainWindow/TransparentGrabPass`，面板会自动绑定默认 2K 贴图，在面板右上角的 **快速预设** 菜单中可一键切换常见玻璃款式与 `2K / 4K` 贴图精度。
 3. **使用提示**：
    - **渲染队列**：窗外云层建议 `<= 3000`，雨窗保持默认 `3050`，室内靠近窗户的半透明粒子建议设为 `3060` 以上，避免室内粒子被抓屏折射进玻璃里。
    - **景深毛玻璃（`_DepthGuard`）**：该开关依赖相机的 `_CameraDepthTexture`。若 VRChat 场景中没有开启阴影的平行光或深度后处理，相机可能不生成深度图，此时保持关闭即可正常使用均匀磨砂。
