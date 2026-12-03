@@ -30,8 +30,14 @@ public static class VRCRainWindowDemoBuilder
             return;
 
         Texture2DArray nativeArr2K = AssetDatabase.LoadAssetAtPath<Texture2DArray>(VRCRainWindowShaderGUI.FlowArray2KPath);
+        string motion1KFull = Path.Combine(Directory.GetCurrentDirectory(), VRCRainWindowShaderGUI.FlowMotion1KPath);
+        bool motionMissing = File.Exists(motion1KFull)
+            && AssetDatabase.LoadAssetAtPath<Texture2DArray>(VRCRainWindowShaderGUI.FlowMotion1KPath) == null;
         Material flutedMat = AssetDatabase.LoadAssetAtPath<Material>(MatFolder + "/Mat_V3_L5_FlutedReeded.mat");
-        if (nativeArr2K == null || (flutedMat != null && flutedMat.GetTexture("_FlowRainArray") == null))
+        bool matMissingTex = flutedMat != null && (
+            flutedMat.GetTexture("_FlowRainArray") == null
+            || (File.Exists(motion1KFull) && flutedMat.HasProperty("_FlowMotionArray") && flutedMat.GetTexture("_FlowMotionArray") == null));
+        if (nativeArr2K == null || motionMissing || matMissingTex)
         {
             RefreshTexturesAndPresetMaterials();
         }
@@ -41,6 +47,7 @@ public static class VRCRainWindowDemoBuilder
     {
         ConfigureV3NativeFlowArrayImporter(VRCRainWindowShaderGUI.FlowArray2KPath, 1, 5, 2048, 1024);
         ConfigureV3NativeFlowArrayImporter(VRCRainWindowShaderGUI.FlowArray4KPath, 3, 2, 4096, 2048);
+        ConfigureV3NativeFlowArrayImporter(VRCRainWindowShaderGUI.FlowMotion1KPath, 1, 5, 1024, 512);
         ConfigureV3ImpactImporter(VRCRainWindowShaderGUI.Impact2KPath, 2048, 1024);
         ConfigureV3ImpactImporter(VRCRainWindowShaderGUI.Impact4KPath, 4096, 2048);
     }
@@ -61,6 +68,7 @@ public static class VRCRainWindowDemoBuilder
 
         Texture2DArray arr2K = AssetDatabase.LoadAssetAtPath<Texture2DArray>(VRCRainWindowShaderGUI.FlowArray2KPath);
         Texture2DArray arr4K = AssetDatabase.LoadAssetAtPath<Texture2DArray>(VRCRainWindowShaderGUI.FlowArray4KPath);
+        Texture2DArray motion1K = AssetDatabase.LoadAssetAtPath<Texture2DArray>(VRCRainWindowShaderGUI.FlowMotion1KPath);
         Texture2D imp2K = AssetDatabase.LoadAssetAtPath<Texture2D>(VRCRainWindowShaderGUI.Impact2KPath);
         Texture2D imp4K = AssetDatabase.LoadAssetAtPath<Texture2D>(VRCRainWindowShaderGUI.Impact4KPath);
 
@@ -82,7 +90,7 @@ public static class VRCRainWindowDemoBuilder
 
         Material matDrizzle = CreateOrUpdatePresetMaterial(
             MatFolder + "/Mat_V3_L2_RealisticDrizzle.mat", grabShader, true,
-            defaultArr, defaultImp, 2.2f,
+            defaultArr, motion1K, defaultImp, 2.2f,
             VRCRainWindowShaderGUI.PresetKind.ClearFoggy,
             VRCRainWindowShaderGUI.SplashStyleKind.Realistic);
         matDrizzle.SetFloat("_FogBlur", 0.012f);
@@ -92,37 +100,37 @@ public static class VRCRainWindowDemoBuilder
 
         CreateOrUpdatePresetMaterial(
             MatFolder + "/Mat_V3_L5_MediumBranching.mat", grabShader, true,
-            defaultArr, defaultImp, 5.5f,
+            defaultArr, motion1K, defaultImp, 5.5f,
             VRCRainWindowShaderGUI.PresetKind.ClearFoggy,
             VRCRainWindowShaderGUI.SplashStyleKind.Balanced);
 
         CreateOrUpdatePresetMaterial(
             MatFolder + "/Mat_V3_L9_CinematicStorm.mat", grabShader, true,
-            defaultArr, defaultImp, 9.2f,
+            defaultArr, motion1K, defaultImp, 9.2f,
             VRCRainWindowShaderGUI.PresetKind.Stormy,
             VRCRainWindowShaderGUI.SplashStyleKind.Cinematic);
 
         CreateOrUpdatePresetMaterial(
             MatFolder + "/Mat_V3_L4_HeavyFrosted.mat", grabShader, true,
-            defaultArr, defaultImp, 4.0f,
+            defaultArr, motion1K, defaultImp, 4.0f,
             VRCRainWindowShaderGUI.PresetKind.HeavyFrosted,
             VRCRainWindowShaderGUI.SplashStyleKind.Balanced);
 
         CreateOrUpdatePresetMaterial(
             MatFolder + "/Mat_V3_L5_FlutedReeded.mat", grabShader, true,
-            defaultArr, defaultImp, 5.0f,
+            defaultArr, motion1K, defaultImp, 5.0f,
             VRCRainWindowShaderGUI.PresetKind.FlutedReeded,
             VRCRainWindowShaderGUI.SplashStyleKind.Balanced);
 
         CreateOrUpdatePresetMaterial(
             MatFolder + "/Mat_V3_L4_HammeredDichroic.mat", grabShader, true,
-            defaultArr, defaultImp, 4.5f,
+            defaultArr, motion1K, defaultImp, 4.5f,
             VRCRainWindowShaderGUI.PresetKind.HammeredDichroic,
             VRCRainWindowShaderGUI.SplashStyleKind.Balanced);
 
         CreateOrUpdatePresetMaterial(
             MatFolder + "/Mat_V3_L5_HollowGlassBlock.mat", grabShader, true,
-            defaultArr, defaultImp, 5.2f,
+            defaultArr, motion1K, defaultImp, 5.2f,
             VRCRainWindowShaderGUI.PresetKind.HollowGlassBlock,
             VRCRainWindowShaderGUI.SplashStyleKind.Balanced);
 
@@ -130,7 +138,7 @@ public static class VRCRainWindowDemoBuilder
         {
             CreateOrUpdatePresetMaterial(
                 MatFolder + "/Mat_V3_LiteNoGrab.mat", liteShader, false,
-                defaultArr, defaultImp, 5.0f,
+                defaultArr, motion1K, defaultImp, 5.0f,
                 VRCRainWindowShaderGUI.PresetKind.ClearFoggy,
                 VRCRainWindowShaderGUI.SplashStyleKind.Balanced);
         }
@@ -160,7 +168,7 @@ public static class VRCRainWindowDemoBuilder
         string savePath = EditorUtility.SaveFilePanel(
             "导出 VRC Rain Window Release 安装包",
             defaultDir,
-            "VRCRainWindow_v1.0.1",
+            "VRCRainWindow_v1.0.2",
             "unitypackage");
 
         if (string.IsNullOrEmpty(savePath))
@@ -260,9 +268,11 @@ public static class VRCRainWindowDemoBuilder
         string impPath = use4K ? VRCRainWindowShaderGUI.Impact4KPath : VRCRainWindowShaderGUI.Impact2KPath;
 
         ConfigureV3NativeFlowArrayImporter(arrPath, use4K ? 3 : 1, use4K ? 2 : 5, use4K ? 4096 : 2048, use4K ? 2048 : 1024);
+        ConfigureV3NativeFlowArrayImporter(VRCRainWindowShaderGUI.FlowMotion1KPath, 1, 5, 1024, 512);
         ConfigureV3ImpactImporter(impPath, use4K ? 4096 : 2048, use4K ? 2048 : 1024);
 
         Texture2DArray arr = AssetDatabase.LoadAssetAtPath<Texture2DArray>(arrPath);
+        Texture2DArray motionArr = AssetDatabase.LoadAssetAtPath<Texture2DArray>(VRCRainWindowShaderGUI.FlowMotion1KPath);
         Texture2D imp = AssetDatabase.LoadAssetAtPath<Texture2D>(impPath);
 
         if (arr == null)
@@ -278,6 +288,8 @@ public static class VRCRainWindowDemoBuilder
             {
                 Undo.RecordObject(m, use4K ? "Switch Material to 4K" : "Switch Material to 2K");
                 m.SetTexture("_FlowRainArray", arr);
+                if (motionArr != null && m.HasProperty("_FlowMotionArray") && m.GetTexture("_FlowMotionArray") == null)
+                    m.SetTexture("_FlowMotionArray", motionArr);
                 if (imp != null && m.HasProperty("_ImpactSplashTex"))
                     m.SetTexture("_ImpactSplashTex", imp);
                 VRCRainWindowShaderGUI.SyncAllKeywords(m);
@@ -302,6 +314,7 @@ public static class VRCRainWindowDemoBuilder
         Shader shader,
         bool isGrabPass,
         Texture2DArray flowArr,
+        Texture2DArray motionArr,
         Texture2D impactTex,
         float rainLevel,
         VRCRainWindowShaderGUI.PresetKind glassPreset,
@@ -330,9 +343,13 @@ public static class VRCRainWindowDemoBuilder
         mat.SetFloat("_FlowSpeedScale", 1.0f);
         mat.SetFloat("_FlowLayerBias", 0.0f);
         mat.SetFloat("_FlipbookFrameBlend", 1.0f);
+        if (mat.HasProperty("_FlowOpticalFlow")) mat.SetFloat("_FlowOpticalFlow", 1.0f);
+        if (mat.HasProperty("_FlowMotionScale")) mat.SetFloat("_FlowMotionScale", 1.0f);
 
         if (flowArr != null && mat.HasProperty("_FlowRainArray"))
             mat.SetTexture("_FlowRainArray", flowArr);
+        if (motionArr != null && mat.HasProperty("_FlowMotionArray"))
+            mat.SetTexture("_FlowMotionArray", motionArr);
         if (impactTex != null && mat.HasProperty("_ImpactSplashTex"))
             mat.SetTexture("_ImpactSplashTex", impactTex);
 

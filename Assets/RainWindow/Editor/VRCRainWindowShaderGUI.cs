@@ -7,6 +7,7 @@ public class VRCRainWindowShaderGUI : ShaderGUI
     public const string V3TextureRoot = "Assets/RainWindow/Textures/HoudiniRain_V3";
     public const string FlowArray2KPath = V3TextureRoot + "/2K/Tex_FlowRainArray_2K.png";
     public const string FlowArray4KPath = V3TextureRoot + "/4K/Tex_FlowRainArray_4K.png";
+    public const string FlowMotion1KPath = V3TextureRoot + "/Tex_FlowMotionArray_1K.png";
     public const string Impact2KPath = V3TextureRoot + "/2K/Tex_ImpactSplash_2K.png";
     public const string Impact4KPath = V3TextureRoot + "/4K/Tex_ImpactSplash_4K.png";
 
@@ -399,6 +400,43 @@ public class VRCRainWindowShaderGUI : ShaderGUI
         DrawProp(editor, props, "_FlowWipeFeather", "水痕羽化", "柔化水流擦除雾气的边缘过渡。");
         DrawProp(editor, props, "_FlipbookEdgeSharpness", "水滴边缘锐度", "调整水流轮廓的清晰度。");
         DrawProp(editor, props, "_FlipbookFrameBlend", "帧间插值", "慢速播放时平滑相邻序列帧。");
+        bool frameBlendOn = !mat.HasProperty("_FlipbookFrameBlend") || mat.GetFloat("_FlipbookFrameBlend") > 0.5f;
+        if (frameBlendOn && mat.HasProperty("_FlowOpticalFlow"))
+        {
+            DrawProp(editor, props, "_FlowOpticalFlow", "光流慢放补帧", "采样 Houdini 烘焙的运动矢量数组对相邻帧做位移补偿，调低流速慢放时消除重影与跳帧。");
+            if (mat.GetFloat("_FlowOpticalFlow") > 0.5f)
+            {
+                EditorGUI.indentLevel++;
+                Texture motionArr = mat.HasProperty("_FlowMotionArray") ? mat.GetTexture("_FlowMotionArray") : null;
+                if (motionArr == null)
+                {
+                    EditorGUILayout.BeginHorizontal();
+                    EditorGUILayout.HelpBox("未指定光流数组贴图（不指定将自动退回普通帧混合）。", MessageType.Info);
+                    if (GUILayout.Button("自动绑定", GUILayout.Width(68), GUILayout.Height(36)))
+                    {
+                        VRCRainWindowDemoBuilder.EnsureTexturesConfigured();
+                        Texture2DArray mvArr = AssetDatabase.LoadAssetAtPath<Texture2DArray>(FlowMotion1KPath);
+                        if (mvArr != null)
+                        {
+                            Undo.RecordObjects(editor.targets, "Assign Optical Flow Array");
+                            foreach (Object obj in editor.targets)
+                            {
+                                if (obj is Material m && m.HasProperty("_FlowMotionArray"))
+                                {
+                                    m.SetTexture("_FlowMotionArray", mvArr);
+                                    SyncAllKeywords(m);
+                                    EditorUtility.SetDirty(m);
+                                }
+                            }
+                        }
+                    }
+                    EditorGUILayout.EndHorizontal();
+                }
+                DrawSingleLineTex(editor, props, "_FlowMotionArray", "光流数组贴图", "5 层 1K 运动矢量贴图（R/G=逐帧位移，B=动态水滴掩码，2K/4K 通用）。");
+                DrawProp(editor, props, "_FlowMotionScale", "光流补偿强度", "默认 1.0 精确匹配烘焙物理位移；可按需微调。");
+                EditorGUI.indentLevel--;
+            }
+        }
         EditorGUI.indentLevel--;
 
         EditorGUILayout.Space(4);
@@ -546,6 +584,11 @@ public class VRCRainWindowShaderGUI : ShaderGUI
         {
             Texture2DArray arr = AssetDatabase.LoadAssetAtPath<Texture2DArray>(FlowArray2KPath);
             if (arr != null) mat.SetTexture("_FlowRainArray", arr);
+        }
+        if (mat.HasProperty("_FlowMotionArray") && mat.GetTexture("_FlowMotionArray") == null)
+        {
+            Texture2DArray mvArr = AssetDatabase.LoadAssetAtPath<Texture2DArray>(FlowMotion1KPath);
+            if (mvArr != null) mat.SetTexture("_FlowMotionArray", mvArr);
         }
         if (mat.HasProperty("_ImpactSplashTex") && mat.GetTexture("_ImpactSplashTex") == null)
         {
@@ -826,12 +869,21 @@ public class VRCRainWindowShaderGUI : ShaderGUI
             imp = AssetDatabase.LoadAssetAtPath<Texture2D>(impPath);
         }
 
+        Texture2DArray mvArr = AssetDatabase.LoadAssetAtPath<Texture2DArray>(FlowMotion1KPath);
+        if (mvArr == null && File.Exists(Path.Combine(Directory.GetCurrentDirectory(), FlowMotion1KPath)))
+        {
+            VRCRainWindowDemoBuilder.ConfigureV3NativeFlowArrayImporter(FlowMotion1KPath, 1, 5, 1024, 512);
+            mvArr = AssetDatabase.LoadAssetAtPath<Texture2DArray>(FlowMotion1KPath);
+        }
+
         Undo.RecordObjects(editor.targets, use4K ? "Switch Rain Textures to 4K" : "Switch Rain Textures to 2K");
         foreach (Object obj in editor.targets)
         {
             if (obj is Material m)
             {
                 if (m.HasProperty("_FlowRainArray")) m.SetTexture("_FlowRainArray", arr);
+                if (mvArr != null && m.HasProperty("_FlowMotionArray") && m.GetTexture("_FlowMotionArray") == null)
+                    m.SetTexture("_FlowMotionArray", mvArr);
                 if (imp != null && m.HasProperty("_ImpactSplashTex")) m.SetTexture("_ImpactSplashTex", imp);
                 SyncAllKeywords(m);
                 EditorUtility.SetDirty(m);
@@ -862,6 +914,8 @@ public class VRCRainWindowShaderGUI : ShaderGUI
             SetImpactQualityKeyword(mat, Mathf.RoundToInt(mat.GetFloat("_IMPACT_QUALITY")));
         if (mat.HasProperty("_FlipbookFrameBlend"))
             SetKeyword(mat, "_FLIPBOOK_FRAMEBLEND_ON", mat.GetFloat("_FlipbookFrameBlend") > 0.5f);
+        if (mat.HasProperty("_FlowOpticalFlow"))
+            SetKeyword(mat, "_FLOW_OPTICALFLOW_ON", mat.GetFloat("_FlowOpticalFlow") > 0.5f);
         if (mat.HasProperty("_BLUR_QUALITY"))
             SetBlurKeyword(mat, Mathf.RoundToInt(mat.GetFloat("_BLUR_QUALITY")));
         if (mat.HasProperty("_DepthGuard"))

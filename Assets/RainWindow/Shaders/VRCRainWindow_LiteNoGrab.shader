@@ -49,6 +49,7 @@ Shader "VRChat/RainWindow/LiteNoGrab"
 
         [Header(V3 Five Layer Seamless Flow Array)]
         [NoScaleOffset] _FlowRainArray ("5-Layer Flow Texture2DArray (RGBA Packed)", 2DArray) = "" {}
+        [NoScaleOffset] _FlowMotionArray ("5-Layer Optical Flow Motion Array (1K)", 2DArray) = "" {}
         _FlowStrength ("Flow Layer Strength", Range(0.0, 2.0)) = 1.0
         _FlowNormalScale ("Flow Normal Depth", Range(0.0, 3.0)) = 1.28
         _FlowSpeedScale ("Flow Speed Multiplier (Decoupled)", Range(0.1, 3.0)) = 1.0
@@ -56,6 +57,8 @@ Shader "VRChat/RainWindow/LiteNoGrab"
         _FlowWipeFeather ("Wipe Track Edge Softness", Range(0.0, 1.0)) = 0.68
         _FlipbookEdgeSharpness ("Droplet Edge Sharpness", Range(0.0, 1.0)) = 0.72
         [Toggle(_FLIPBOOK_FRAMEBLEND_ON)] _FlipbookFrameBlend ("Smooth Frame Interpolation", Float) = 1
+        [Toggle(_FLOW_OPTICALFLOW_ON)] _FlowOpticalFlow ("Optical Flow Slow-Mo Blending", Float) = 1
+        _FlowMotionScale ("Optical Flow Warp Strength", Range(0.0, 1.5)) = 1.0
 
         [Header(V3 Independent Macro Impact Splash Layer)]
         [KeywordEnum(Fast_1Layer, Balanced_2Layer, Ultra_3Layer)] _IMPACT_QUALITY ("Impact Layers Quality Tier", Float) = 1
@@ -115,6 +118,7 @@ Shader "VRChat/RainWindow/LiteNoGrab"
             #pragma shader_feature_local _GLASS_PATTERN_FLATCLEAR _GLASS_PATTERN_TEMPEREDWAVE _GLASS_PATTERN_FLUTEDREEDED _GLASS_PATTERN_CROSSRIBBED _GLASS_PATTERN_HAMMEREDRIPPLE _GLASS_PATTERN_GLASSBLOCK
             #pragma shader_feature_local _IMPACT_QUALITY_FAST_1LAYER _IMPACT_QUALITY_BALANCED_2LAYER _IMPACT_QUALITY_ULTRA_3LAYER
             #pragma shader_feature_local _FLIPBOOK_FRAMEBLEND_ON
+            #pragma shader_feature_local _FLOW_OPTICALFLOW_ON
             #pragma shader_feature_local _COORD_MODE_MESHUV _COORD_MODE_OBJECTSCALEUV _COORD_MODE_WORLDPROJECTION
 
             #include "VRCRainWindowCommon.cginc"
@@ -197,6 +201,7 @@ Shader "VRChat/RainWindow/LiteNoGrab"
             #pragma shader_feature_local _GLASS_PATTERN_FLATCLEAR _GLASS_PATTERN_TEMPEREDWAVE _GLASS_PATTERN_FLUTEDREEDED _GLASS_PATTERN_CROSSRIBBED _GLASS_PATTERN_HAMMEREDRIPPLE _GLASS_PATTERN_GLASSBLOCK
             #pragma shader_feature_local _IMPACT_QUALITY_FAST_1LAYER _IMPACT_QUALITY_BALANCED_2LAYER _IMPACT_QUALITY_ULTRA_3LAYER
             #pragma shader_feature_local _FLIPBOOK_FRAMEBLEND_ON
+            #pragma shader_feature_local _FLOW_OPTICALFLOW_ON
             #pragma shader_feature_local _COORD_MODE_MESHUV _COORD_MODE_OBJECTSCALEUV _COORD_MODE_WORLDPROJECTION
 
             #define VRC_RAIN_FORWARD_ADD 1

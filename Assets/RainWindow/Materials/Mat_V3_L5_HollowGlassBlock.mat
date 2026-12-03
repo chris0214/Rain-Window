@@ -15,6 +15,7 @@ Material:
   - _BLUR_QUALITY_BALANCED_8TAP
   - _COORD_MODE_WORLDPROJECTION
   - _FLIPBOOK_FRAMEBLEND_ON
+  - _FLOW_OPTICALFLOW_ON
   - _GLASS_PATTERN_GLASSBLOCK
   - _IMPACT_QUALITY_BALANCED_2LAYER
   m_InvalidKeywords: []
@@ -28,6 +29,10 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _FlowMotionArray:
+        m_Texture: {fileID: 18700000, guid: c8a4e91b6f024d73a519f8e27c4d3b01, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _FlowRainArray:
         m_Texture: {fileID: 18700000, guid: 9e6e71d944bcc1e4c8f0010fd13baa47, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -67,7 +72,9 @@ Material:
     - _FlipbookFrameBlend: 1
     - _FlowEatImpact: 0.8
     - _FlowLayerBias: 0
+    - _FlowMotionScale: 1
     - _FlowNormalScale: 1.28
+    - _FlowOpticalFlow: 1
     - _FlowSpeedScale: 1
     - _FlowStrength: 1
     - _FlowWipeFeather: 0.68

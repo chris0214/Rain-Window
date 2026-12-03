@@ -15,6 +15,8 @@ float4 _FrostMask_ST;
 
 // 5-Slice Seamless Flow Texture2DArray (R=Nx, G=Ny, B=WipeMask, A=Height/Alpha)
 UNITY_DECLARE_TEX2DARRAY(_FlowRainArray);
+// 5-Slice Ground-Truth Optical Flow Motion Vector Array (R=dU, G=dV, B=MovingMask, 128/255 == exact 0)
+UNITY_DECLARE_TEX2DARRAY(_FlowMotionArray);
 // Macro Single-Drop Impact Splash Sheet (4 variants x 16 frames = 8x8, R=Nx, G=Ny, B=SplashEnergy, A=BeadHeight)
 sampler2D _ImpactSplashTex;
 
@@ -64,6 +66,7 @@ half _FlowSpeedScale;
 half _FlowLayerBias;           // Decouple flow topology tier from master 0..10 level (-4..+4)
 half _FlowWipeFeather;
 half _FlipbookEdgeSharpness;
+half _FlowMotionScale;         // Optical flow warp strength for smooth slow-motion (0=linear blend, 1=exact warp)
 
 // V3 Artist Mixer Controls — Macro Impact Splash Layer (Realistic <-> Cinematic!)
 half _ImpactStrength;
@@ -215,13 +218,22 @@ inline half3 SanitizeSceneColor(half3 c, half maxHDR)
     return (half3)clamp(safe, float3(0.0, 0.0, 0.0), ((float)maxHDR).xxx);
 }
 
-// Cross-platform seam-free Texture2DArray gradient sampler
+// Cross-platform seam-free Texture2DArray gradient samplers
 inline half4 SampleFlowArrayGrad(float2 atlasUV, float sliceIdx, float2 gdx, float2 gdy)
 {
 #if defined(SHADER_API_D3D11) || defined(SHADER_API_VULKAN) || defined(SHADER_API_METAL) || defined(SHADER_API_GLCORE) || defined(SHADER_API_GLES3)
     return _FlowRainArray.SampleGrad(sampler_FlowRainArray, float3(atlasUV, sliceIdx), gdx, gdy);
 #else
     return UNITY_SAMPLE_TEX2DARRAY_LOD(_FlowRainArray, float3(atlasUV, sliceIdx), 0.0);
+#endif
+}
+
+inline half4 SampleFlowMotionGrad(float2 atlasUV, float sliceIdx, float2 gdx, float2 gdy)
+{
+#if defined(SHADER_API_D3D11) || defined(SHADER_API_VULKAN) || defined(SHADER_API_METAL) || defined(SHADER_API_GLCORE) || defined(SHADER_API_GLES3)
+    return _FlowMotionArray.SampleGrad(sampler_FlowMotionArray, float3(atlasUV, sliceIdx), gdx, gdy);
+#else
+    return UNITY_SAMPLE_TEX2DARRAY_LOD(_FlowMotionArray, float3(atlasUV, sliceIdx), 0.0);
 #endif
 }
 
@@ -446,6 +458,8 @@ inline float EvalStormGustAtTime(float timeSec, float worldX, float level010)
 // ============================================================================
 
 static const float kFlowSliceIntrinsicFPS[5] = { 11.0, 14.0, 17.5, 21.5, 25.5 };
+// Must match FLOW_TIER_MAX_MOTION_UV in Tools/Houdini22/build_rain_window_v3_h22.py!
+static const float kFlowMaxMotionUV[5] = { 0.04, 0.06, 0.10, 0.13, 0.22 };
 
 half4 SampleSeamlessFlowSlice(float2 uv, float2 dUVx, float2 dUVy, int sliceIdx, float speedMult, float gustAmp01)
 {
@@ -455,6 +469,7 @@ half4 SampleSeamlessFlowSlice(float2 uv, float2 dUVx, float2 dUVy, int sliceIdx,
 
     int clampedIdx = clamp(sliceIdx, 0, 4);
     float baseFPS = kFlowSliceIntrinsicFPS[clampedIdx];
+    float maxMotionUV = kFlowMaxMotionUV[clampedIdx];
     float cycleFreq = max(baseFPS * speedMult, 0.02) / 64.0;
 
     // Strictly velocity-clamped forward gust surge: |d(gustPulse)/dt| <= 0.42 * cycleFreq -> ALWAYS moves forward!
@@ -473,22 +488,46 @@ half4 SampleSeamlessFlowSlice(float2 uv, float2 dUVx, float2 dUVy, int sliceIdx,
     float c0 = fmod(f0, COLS);
     float r0 = (ROWS - 1.0) - floor(f0 * INV_GRID);
 
-    float2 localUV = frac(uv) * 0.996 + 0.002;
     float2 gdx = dUVx * INV_GRID;
     float2 gdy = dUVy * INV_GRID;
 
-    float2 atlasUV0 = (localUV + float2(c0, r0)) * INV_GRID;
-    half4 s0 = SampleFlowArrayGrad(atlasUV0, (float)clampedIdx, gdx, gdy);
-
 #if defined(_FLIPBOOK_FRAMEBLEND_ON)
+    float fBlend = frac(exactFrame);
     float f1 = fmod(f0 + 1.0, 64.0);
     float c1 = fmod(f1, COLS);
     float r1 = (ROWS - 1.0) - floor(f1 * INV_GRID);
-    float2 atlasUV1 = (localUV + float2(c1, r1)) * INV_GRID;
+
+    float2 uv0 = uv;
+    float2 uv1 = uv;
+
+    #if defined(_FLOW_OPTICALFLOW_ON)
+    if (_FlowMotionScale > 0.001h)
+    {
+        // Half-texel inner clamp for 128x128 motion cell prevents cross-frame bilinear bleed!
+        float2 mvLocal = frac(uv) * 0.992 + 0.004;
+        float2 mvAtlasUV = (mvLocal + float2(c0, r0)) * INV_GRID;
+        half4 mvRaw = SampleFlowMotionGrad(mvAtlasUV, (float)clampedIdx, gdx, gdy);
+        // Zero-bias decode (128/255 == exact 0.0) gated by moving-capsule mask B (also auto-safe if texture is null!)
+        float2 motionUV = ((float2(mvRaw.rg) - (128.0 / 255.0)) * (255.0 / 127.0)) * (maxMotionUV * (float)_FlowMotionScale);
+        float moveGate = smoothstep(0.08, 0.35, (float)mvRaw.b);
+        motionUV *= moveGate;
+        uv0 = uv - motionUV * fBlend;
+        uv1 = uv + motionUV * (1.0 - fBlend);
+    }
+    #endif
+
+    float2 localUV0 = frac(uv0) * 0.996 + 0.002;
+    float2 localUV1 = frac(uv1) * 0.996 + 0.002;
+    float2 atlasUV0 = (localUV0 + float2(c0, r0)) * INV_GRID;
+    float2 atlasUV1 = (localUV1 + float2(c1, r1)) * INV_GRID;
+
+    half4 s0 = SampleFlowArrayGrad(atlasUV0, (float)clampedIdx, gdx, gdy);
     half4 s1 = SampleFlowArrayGrad(atlasUV1, (float)clampedIdx, gdx, gdy);
-    return lerp(s0, s1, (half)frac(exactFrame));
+    return lerp(s0, s1, (half)fBlend);
 #else
-    return s0;
+    float2 localUV = frac(uv) * 0.996 + 0.002;
+    float2 atlasUV0 = (localUV + float2(c0, r0)) * INV_GRID;
+    return SampleFlowArrayGrad(atlasUV0, (float)clampedIdx, gdx, gdy);
 #endif
 }
 

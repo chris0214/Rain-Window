@@ -30,6 +30,17 @@ except ImportError:
 
 FLOW_NODE_NAME = "VRCRainWindow_V3_FlowBaker"
 IMPACT_NODE_NAME = "VRCRainWindow_V3_ImpactBaker"
+# Per-tier optical flow encoding ceiling (must match kFlowMaxMotionUV[5] in VRCRainWindowCommon.cginc!)
+# Gives 2.5x finer sub-pixel precision on slow drizzle (L1/L2) AND zero clamping on fast storm drops (L4/L5)!
+FLOW_TIER_MAX_MOTION_UV = {
+    "Tex_Flow_L1_Drizzle": 0.04,
+    "Tex_Flow_L2_LightRain": 0.06,
+    "Tex_Flow_L3_MediumRain": 0.10,
+    "Tex_Flow_L4_HeavyRain": 0.13,
+    "Tex_Flow_L5_StormTorrent": 0.22,
+}
+MAX_MOTION_UV = 0.22   # Fallback ceiling if layer_name is custom
+MOTION_FRAME_RES = 128 # 8x8 frames * 128 = 1024x1024 per slice -> 1024x5120 (1x5 native Texture2DArray)
 _THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_V3_OUT = os.path.normpath(
     os.path.join(_THIS_DIR, "..", "..", "Assets", "RainWindow", "Textures", "HoudiniRain_V3")
@@ -146,6 +157,7 @@ for (int i = 0; i < count; i++)
     setpointattrib(0, "max_age", pt, max_a);
     setpointattrib(0, "born_frame", pt, float(@Frame));
     setpointattrib(0, "slide_accum", pt, 0.0);
+    setpointattrib(0, "pid", pt, int(@Frame) * 1000 + i);
 }
 """
 
@@ -354,6 +366,7 @@ if (i@is_trail == 0)
                 setpointattrib(0, "age", wpt, 0.0);
                 setpointattrib(0, "born_frame", wpt, f@born_frame);
                 setpointattrib(0, "id_rand", wpt, f@id_rand);
+                setpointattrib(0, "pid", wpt, -1);
 
                 if (filament_scale > 0.05)
                 {
@@ -366,6 +379,7 @@ if (i@is_trail == 0)
                     setpointattrib(0, "age", fpt, 0.0);
                     setpointattrib(0, "born_frame", fpt, f@born_frame);
                     setpointattrib(0, "id_rand", fpt, f@id_rand);
+                    setpointattrib(0, "pid", fpt, -1);
                 }
             }
 
@@ -397,6 +411,7 @@ if (i@is_trail == 0)
                 setpointattrib(0, "max_age", tpt, t_max_age);
                 setpointattrib(0, "born_frame", tpt, f@born_frame);
                 setpointattrib(0, "id_rand", tpt, f@id_rand);
+                setpointattrib(0, "pid", tpt, -1);
             }
         }
         else if (f@mass < local_thresh * 0.70)
@@ -469,6 +484,7 @@ if (i@is_wipe == 0)
             int sub = addpoint(0, @P + off);
             float sub_r = f@pscale * lerp(0.66, 0.84, rand(f@id_rand * 17.3));
             setpointattrib(0, "pscale", sub, sub_r);
+            setpointattrib(0, "v", sub, v@v);
             setpointattrib(0, "id_rand", sub, f@id_rand);
         }
         else if (spd > 0.012)
@@ -477,6 +493,7 @@ if (i@is_wipe == 0)
             int tail1 = addpoint(0, @P - dir * f@pscale * 0.55);
             float t1r = f@pscale * 0.74;
             setpointattrib(0, "pscale", tail1, t1r);
+            setpointattrib(0, "v", tail1, v@v);
             setpointattrib(0, "id_rand", tail1, f@id_rand);
         }
     }
@@ -961,11 +978,172 @@ def build_v3_impact_baker():
 # Baking Functions (Exports BOTH 4K and Normal-Safe 2K Simultaneously!)
 # ============================================================================
 
+def _extract_moving_particles(geo_obj):
+    """Extract (P_xy, pscale, v_xy, pid) for active main droplets from a frozen Houdini Geometry."""
+    n_pts = len(geo_obj.points())
+    if n_pts == 0:
+        return (
+            np.zeros((0, 2), dtype=np.float32),
+            np.zeros((0,), dtype=np.float32),
+            np.zeros((0, 2), dtype=np.float32),
+            np.zeros((0,), dtype=np.int32),
+        )
+    p_all = np.frombuffer(geo_obj.pointFloatAttribValuesAsString("P"), dtype=np.float32).reshape((-1, 3))
+    pscale_all = np.frombuffer(geo_obj.pointFloatAttribValuesAsString("pscale"), dtype=np.float32)
+    v_all = np.frombuffer(geo_obj.pointFloatAttribValuesAsString("v"), dtype=np.float32).reshape((-1, 3))
+    is_wipe = np.frombuffer(geo_obj.pointIntAttribValuesAsString("is_wipe"), dtype=np.int32)
+    is_trail = np.frombuffer(geo_obj.pointIntAttribValuesAsString("is_trail"), dtype=np.int32)
+    is_fil = np.frombuffer(geo_obj.pointIntAttribValuesAsString("is_filament"), dtype=np.int32)
+    pid_all = np.frombuffer(geo_obj.pointIntAttribValuesAsString("pid"), dtype=np.int32)
+
+    active = (is_wipe == 0) & (is_trail == 0) & (is_fil == 0) & (pid_all >= 0)
+    return p_all[active, :2], pscale_all[active], v_all[active, :2], pid_all[active]
+
+
+def _rasterize_swept_motion_frame(
+    g_now_a, g_now_b, g_next_a, g_next_b, step, res_mv=MOTION_FRAME_RES, max_mv=MAX_MOTION_UV
+):
+    """
+    Rasterizes exact per-frame forward UV displacement (dx, dy) along each moving droplet's
+    periodic swept capsule [P_now, P_next] with constant-velocity morphological padding so
+    droplets translate rigidly across frame gaps at ultra-slow speeds (zero ghosting, zero smear).
+    Encoding:
+      R = round(128 + (dx / max_mv) * 127)  -> 128 decodes to exact 0.0!
+      G = round(128 + (dy / max_mv) * 127)  -> 128 decodes to exact 0.0!
+      B = 255 inside moving capsule, 0 on stationary glass/beads (compression jitter guard!)
+      A = 255
+    """
+    mv_dx = np.zeros((res_mv, res_mv), dtype=np.float32)
+    mv_dy = np.zeros((res_mv, res_mv), dtype=np.float32)
+    mv_mask = np.zeros((res_mv, res_mv), dtype=np.float32)
+
+    # Match fold halves independently (a -> next_a, b -> next_b) so pids never collide across folds!
+    pairs = [(g_now_a, g_next_a), (g_now_b, g_next_b)]
+    records = []  # (speed_sq, px, py, pscale, dx, dy)
+    max_abs_disp = 0.0
+
+    for g_now, g_next in pairs:
+        if g_now is None:
+            continue
+        p_now, rad_now, v_now, pid_now = _extract_moving_particles(g_now)
+        if len(pid_now) == 0:
+            continue
+
+        next_lookup = {}
+        if g_next is not None:
+            p_next, _, _, pid_next = _extract_moving_particles(g_next)
+            for idx_n in range(len(pid_next)):
+                next_lookup[int(pid_next[idx_n])] = (float(p_next[idx_n, 0]), float(p_next[idx_n, 1]))
+
+        dt_out = float(step) / 24.0
+        for idx in range(len(pid_now)):
+            pid = int(pid_now[idx])
+            px = float(p_now[idx, 0])
+            py = float(p_now[idx, 1])
+            pr = float(rad_now[idx])
+            if pid in next_lookup:
+                nx, ny = next_lookup[pid]
+                dx = nx - px
+                dy = ny - py
+                # Unwrap periodic [-0.5, +0.5] tile jump
+                dx -= round(dx)
+                dy -= round(dy)
+            else:
+                dx = float(v_now[idx, 0]) * dt_out
+                dy = float(v_now[idx, 1]) * dt_out
+
+            spd2 = dx * dx + dy * dy
+            if spd2 > 1.6e-7:  # > 0.0004 tile units/frame
+                max_abs_disp = max(max_abs_disp, abs(dx), abs(dy))
+                records.append((spd2, px, py, pr, dx, dy))
+
+    # Paint slowest first, fastest dominant heads last so fast main drops take priority
+    records.sort(key=lambda item: item[0])
+
+    # Precompute pixel center coordinates in [-0.5, +0.5]^2 matching Unity UV orientation
+    # Row 0 = top (y = +0.5), Row res_mv-1 = bottom (y = -0.5)
+    coords_x = (np.arange(res_mv, dtype=np.float32) + 0.5) / float(res_mv) - 0.5
+    coords_y = 0.5 - (np.arange(res_mv, dtype=np.float32) + 0.5) / float(res_mv)
+
+    for _, px, py, pr, dx, dy in records:
+        # Constant-velocity padded swept capsule covering head + teardrop tail + bilinear ring
+        # Sized cleanly inside the coalescence-cleared zone (2.1*pr) so nearby stationary beads stay untouched!
+        cap_r = max(pr * 1.60, 0.013)
+        tail_back = pr * 0.75
+        seg_len = float(np.hypot(dx, dy))
+        ux = dx / max(seg_len, 1e-6)
+        uy = dy / max(seg_len, 1e-6)
+
+        ax = px - ux * tail_back
+        ay = py - uy * tail_back
+        bx = px + dx
+        by = py + dy
+        abx = bx - ax
+        aby = by - ay
+        ab_len2 = max(abx * abx + aby * aby, 1e-9)
+
+        # Evaluate across periodic shifts (-1, 0, +1) only if capsule reaches near border
+        min_x = min(ax, bx) - cap_r
+        max_x = max(ax, bx) + cap_r
+        min_y = min(ay, by) - cap_r
+        max_y = max(ay, by) + cap_r
+
+        ox_list = [0.0]
+        if min_x < -0.5:
+            ox_list.append(1.0)
+        if max_x > 0.5:
+            ox_list.append(-1.0)
+        oy_list = [0.0]
+        if min_y < -0.5:
+            oy_list.append(1.0)
+        if max_y > 0.5:
+            oy_list.append(-1.0)
+
+        r2 = cap_r * cap_r
+        for ox in ox_list:
+            for oy in oy_list:
+                sax = ax + ox
+                say = ay + oy
+                sbx = bx + ox
+                sby = by + oy
+
+                x0 = max(0, int(np.floor((min(sax, sbx) - cap_r + 0.5) * res_mv)))
+                x1 = min(res_mv, int(np.ceil((max(sax, sbx) + cap_r + 0.5) * res_mv)) + 1)
+                y0 = max(0, int(np.floor((0.5 - (max(say, sby) + cap_r)) * res_mv)))
+                y1 = min(res_mv, int(np.ceil((0.5 - (min(say, sby) - cap_r)) * res_mv)) + 1)
+                if x0 >= x1 or y0 >= y1:
+                    continue
+
+                gx = coords_x[x0:x1][None, :]
+                gy = coords_y[y0:y1][:, None]
+                apx = gx - sax
+                apy = gy - say
+                proj = np.clip((apx * abx + apy * aby) / ab_len2, 0.0, 1.0)
+                dist2 = (apx - abx * proj) ** 2 + (apy - aby * proj) ** 2
+                hit = dist2 <= r2
+                if np.any(hit):
+                    sub_dx = mv_dx[y0:y1, x0:x1]
+                    sub_dy = mv_dy[y0:y1, x0:x1]
+                    sub_m = mv_mask[y0:y1, x0:x1]
+                    sub_dx[hit] = dx
+                    sub_dy[hit] = dy
+                    sub_m[hit] = 1.0
+
+    # Zero-bias 8-bit encoding: 128 == exact 0.0!
+    out_u8 = np.empty((res_mv, res_mv, 4), dtype=np.uint8)
+    out_u8[:, :, 0] = np.clip(np.rint(128.0 + (mv_dx / max_mv) * 127.0), 1, 255).astype(np.uint8)
+    out_u8[:, :, 1] = np.clip(np.rint(128.0 + (mv_dy / max_mv) * 127.0), 1, 255).astype(np.uint8)
+    out_u8[:, :, 2] = np.clip(np.rint(mv_mask * 255.0), 0, 255).astype(np.uint8)
+    out_u8[:, :, 3] = 255
+    return out_u8, max_abs_disp
+
+
 def bake_seamless_flow_layer(geo, layer_name, params_dict):
     """
     Runs Solver SOP linearly once from sim frame 1..256, caches all point clouds in RAM,
     then merges sim[1 + 2k] + sim[129 + 2k] for k=0..63 -> 100% bit-for-bit seamless loop!
-    Writes BOTH 4K (4096x4096) and 2K (2048x2048) packed RGBA PNGs.
+    Writes 4K (4096x4096), 2K (2048x2048) packed RGBA PNGs AND 1K (1024x1024) exact ground-truth
+    Optical Flow Motion Vector PNG simultaneously!
     """
     for k, v in params_dict.items():
         if geo.parm(k) is not None:
@@ -975,6 +1153,7 @@ def bake_seamless_flow_layer(geo, layer_name, params_dict):
     loop_len = geo.parm("loop_sim_frames").evalAsInt()  # 128
     step = geo.parm("frame_step").evalAsInt()           # 2
     res4k = geo.parm("frame_res").evalAsInt()           # 512 -> 4096x4096
+    res_mv = MOTION_FRAME_RES                           # 128 -> 1024x1024
     cols = 8
     rows = 8
     total_frames = cols * rows
@@ -999,22 +1178,34 @@ def bake_seamless_flow_layer(geo, layer_name, params_dict):
             if (f - 1) % step == 0:
                 sim_cache[f] = g.freeze()
 
-        # 2. Fold sim_cache[1 + 2k] + sim_cache[1 + loop_len + 2k] -> VDB -> Packed RGBA 4K Atlas
+        # 2. Fold sim_cache[1 + 2k] + sim_cache[1 + loop_len + 2k] -> VDB -> Packed RGBA 4K Atlas + 1K Motion Atlas!
         atlas_f32 = np.zeros((rows * res4k, cols * res4k, 4), dtype=np.float32)
+        motion_u8 = np.zeros((rows * res_mv, cols * res_mv, 4), dtype=np.uint8)
         ix = None
         iy = None
         cov_drop = 0.0
         cov_wipe = 0.0
+        peak_motion_uv = 0.0
 
+        tier_max_mv = FLOW_TIER_MAX_MOTION_UV.get(layer_name, MAX_MOTION_UV)
         for k in range(total_frames):
             fa = 1 + k * step
             fb = 1 + loop_len + k * step
 
+            # Next frame indices for exact forward motion vector (frame 63 wraps seamlessly to frame 0!)
+            next_a = fa + step
+            next_b = fb + step if (k + 1) < total_frames else None
+
+            g_now_a = sim_cache.get(fa)
+            g_now_b = sim_cache.get(fb)
+            g_next_a = sim_cache.get(next_a)
+            g_next_b = sim_cache.get(next_b) if next_b is not None else None
+
             merged = hou.Geometry()
-            if fa in sim_cache:
-                merged.merge(sim_cache[fa])
-            if fb in sim_cache:
-                merged.merge(sim_cache[fb])
+            if g_now_a is not None:
+                merged.merge(g_now_a)
+            if g_now_b is not None:
+                merged.merge(g_now_b)
 
             stash.parm("stash").set(merged)
             g_bake = bake_sop.geometry()
@@ -1035,6 +1226,12 @@ def bake_seamless_flow_layer(geo, layer_name, params_dict):
             r = k // cols
             atlas_f32[r * res4k:(r + 1) * res4k, c * res4k:(c + 1) * res4k, :] = frame_f32
 
+            mv_frame, frame_peak = _rasterize_swept_motion_frame(
+                g_now_a, g_now_b, g_next_a, g_next_b, step, res_mv=res_mv, max_mv=tier_max_mv
+            )
+            peak_motion_uv = max(peak_motion_uv, frame_peak)
+            motion_u8[r * res_mv:(r + 1) * res_mv, c * res_mv:(c + 1) * res_mv, :] = mv_frame
+
         # Verify exact loop continuity between Frame 63 (r=7,c=7) and Frame 0 (r=0,c=0)
         f0 = atlas_f32[0:res4k, 0:res4k, 3]
         f1 = atlas_f32[0:res4k, res4k:2 * res4k, 3]
@@ -1042,19 +1239,23 @@ def bake_seamless_flow_layer(geo, layer_name, params_dict):
         diff_0_1 = float(np.abs(f0 - f1).mean())
         diff_63_0 = float(np.abs(f63 - f0).mean())
 
-        # Save BOTH 4K (4096) and 2K (2048) packs
+        # Save 4K (4096), 2K (2048), AND 1K Motion Vector slice simultaneously
         path_4k = os.path.join(out_root, "4K", layer_name + "_4K.png")
         path_2k = os.path.join(out_root, "2K", layer_name + "_2K.png")
+        path_mv = os.path.join(out_root, "Motion", layer_name + "_MV1K.png")
         write_png_rgba(path_4k, f32_to_u8_rgba(atlas_f32))
         atlas_2k = downsample_packed_rgba_2x(atlas_f32)
         write_png_rgba(path_2k, f32_to_u8_rgba(atlas_2k))
+        write_png_rgba(path_mv, motion_u8)
 
         return {
             "layer": layer_name,
             "path_4k": path_4k,
             "path_2k": path_2k,
+            "path_mv": path_mv,
             "avg_drop_cov": round(cov_drop / total_frames, 4),
             "avg_wipe_cov": round(cov_wipe / total_frames, 4),
+            "peak_motion_uv": round(peak_motion_uv, 5),
             "diff_f0_f1": round(diff_0_1, 5),
             "diff_f63_f0": round(diff_63_0, 5),
         }
@@ -1213,6 +1414,24 @@ def pack_native_unity_2darray_sheets(out_root=DEFAULT_V3_OUT, remove_individual_
                 os.remove(p)
                 if os.path.exists(p + ".meta"):
                     os.remove(p + ".meta")
+
+    # 1K Optical Flow Motion Vector Array: 1 col x 5 rows (1024 x 5120) — shared by BOTH 2K & 4K packs!
+    dir_mv = os.path.join(out_root, "Motion")
+    paths_mv = [os.path.join(dir_mv, n + "_MV1K.png") for n in tier_names]
+    if all(os.path.exists(p) for p in paths_mv):
+        mv_slices = [np.array(Image.open(p).convert("RGBA"), dtype=np.uint8) for p in paths_mv]
+        sheet_mv = np.concatenate(mv_slices, axis=0)  # (5*1024, 1024, 4) -> 1 col x 5 rows
+        out_mv = os.path.join(out_root, "Tex_FlowMotionArray_1K.png")
+        Image.fromarray(sheet_mv, mode="RGBA").save(out_mv, optimize=False, compress_level=6)
+        results["Motion1K"] = {
+            "path": out_mv, "size": f"{sheet_mv.shape[1]}x{sheet_mv.shape[0]}",
+            "grid": "1x5", "mb": round(os.path.getsize(out_mv) / (1024 * 1024), 2)
+        }
+        if remove_individual_slices:
+            for p in paths_mv:
+                os.remove(p)
+            if os.path.isdir(dir_mv) and not os.listdir(dir_mv):
+                os.rmdir(dir_mv)
 
     return results
 
