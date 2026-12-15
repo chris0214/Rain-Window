@@ -42,6 +42,7 @@ Shader "VRChat/RainWindow/TransparentGrabPass"
 
         [Header(Master 0 to 10 Weather Level and Coords)]
         _RainLevel ("Master Rain and Flow Level (0-10)", Range(0.0, 10.0)) = 5.5
+        [ToggleUI] _LinkVRCRainWeather ("Follow XinYu Rain", Float) = 0
         _RainSpeed ("Global Time Speed", Range(0.0, 3.0)) = 1.0
         [KeywordEnum(MeshUV, ObjectScaleUV, WorldProjection)] _COORD_MODE ("Rain Coordinate Mode", Float) = 2
         _RainScale ("Rain Overall Scale", Float) = 0.72

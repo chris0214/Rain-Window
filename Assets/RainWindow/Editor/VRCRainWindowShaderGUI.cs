@@ -336,9 +336,13 @@ public class VRCRainWindowShaderGUI : ShaderGUI
     private static void DrawRainLevelBar(MaterialEditor editor, MaterialProperty[] props, Material mat)
     {
         EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-        DrawProp(editor, props, "_RainLevel", "雨势等级 (0 - 10)", "0 为晴天无雨（自动跳过雨水采样），往上依次过渡微雨、中雨到暴雨。");
+        DrawProp(editor, props, "_LinkVRCRainWeather", "跟随心雨", "心雨控制器启用时，雨滴与水雾跟随全局雨量。");
+        bool linked = mat.HasProperty("_LinkVRCRainWeather") && mat.GetFloat("_LinkVRCRainWeather") > 0.5f;
+        DrawProp(editor, props, "_RainLevel", linked ? "无心雨时的雨势 (0 - 10)" : "雨势等级 (0 - 10)", "0 为晴天无雨，10 为暴雨。");
+            if (linked)
+                EditorGUILayout.HelpBox("请将玻璃物体放到 TransparentFX 层，避免雨雪系统的屋顶相机拍到它。玻璃顶需要另设遮挡网格。", MessageType.Info);
 
-        if (mat.HasProperty("_RainLevel"))
+        if (!linked && mat.HasProperty("_RainLevel"))
         {
             float lvl = Mathf.Clamp(mat.GetFloat("_RainLevel"), 0f, 10f);
             string status;

@@ -1,5 +1,14 @@
 # VRC Rain Window
 
+**[v1.0.3 · 玻璃雨滴跟随心雨](https://github.com/chris0214/Rain-Window/releases/tag/v1.0.3)**
+
+在玻璃材质上开启「跟随心雨」，雨滴会随心雨的雨量和环境色变化。建议为室内外玻璃分配不同的材质。
+
+支持透明抓屏和轻量免抓屏两种着色器。关闭联动时可继续使用材质本身的设置。
+
+由龙娘ChatGPT6.3Astra 协助DEBUG~爱你喵
+
+
 面向 VRChat 世界（Unity 2022.3 Built-in 管线）的透明雨窗Shader。
 
 本工程默认兼容单通道实例化立体渲染（Single Pass Instanced VR），支持正反双面观察、窗外半透明云层折射与磨砂模糊，并随附一套由 Houdini 22 离线烘焙的 2K / 4K 循环水流数组与撞击水花贴图。

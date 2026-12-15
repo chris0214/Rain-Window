@@ -52,6 +52,22 @@ half _MaxGrabHDR;
 
 // Master 0..10 Level & Coordinates
 half _RainLevel;               // 0..10 Master weather / flow intensity controller
+half _LinkVRCRainWeather;
+float4 _UdonVRCRain_Params; // XinYu writes (rain, wetness, puddles, active).
+float4 _UdonVRCRain_SkyTint;
+half3 WindowDropAmbient(half3 ambient)
+{
+    // Tint the sky-lit rim only. Do not recolor the refracted view or indoor lights.
+    float weight = (_LinkVRCRainWeather > 0.5 && _UdonVRCRain_Params.w > 0.5)
+        ? 0.5 * saturate(_UdonVRCRain_Params.x) : 0.0;
+    return ambient * lerp(1.0, clamp(_UdonVRCRain_SkyTint.rgb, 0.0, 1.5), weight);
+}
+float WindowRainLevel()
+{
+    if (_LinkVRCRainWeather > 0.5 && _UdonVRCRain_Params.w > 0.5)
+        return saturate(_UdonVRCRain_Params.x) * 10.0;
+    return clamp((float)_RainLevel, 0.0, 10.0);
+}
 half _RainSpeed;
 float _RainScale;
 float _RainAspect;
@@ -961,7 +977,7 @@ RainSurfaceData EvaluateRainSystem(float2 rainUV, float worldX, float camDist)
     float2 dRainUVy = ddy(rainUV);
 
     float distFade = 1.0 - smoothstep(_RainFadeStart, max(_RainFadeEnd, _RainFadeStart + 0.01), camDist);
-    float level010 = clamp((float)_RainLevel, 0.0, 10.0);
+    float level010 = WindowRainLevel();
     float masterRain01 = saturate(level010 * 0.1) * distFade;
 
     RainSurfaceData result = EmptyRainData();
@@ -1016,7 +1032,7 @@ void ComputeFrostAndFogFactors(
     effectiveFrost = baseFrost * saturate(1.0h - dropMask * _WetClearFactor);
 
     // 2. Surface Condensation Fog (wiped clear smoothly by flowing streams & impacts)
-    half rainFogScale = lerp(1.0h, saturate((half)(_RainLevel * 0.13)), _RainFogLink);
+    half rainFogScale = lerp(1.0h, saturate((half)(WindowRainLevel() * 0.13)), _RainFogLink);
     effectiveFog = _FogBlur * rainFogScale * maskFactor * saturate(1.0h - wipeMask * _WipeStrength);
 }
 
@@ -1161,7 +1177,7 @@ half3 ComputeGlassAndDropLighting(
         half lowerSkyGlow = saturate(-rain.normalXY.y) * rain.dropMask * 0.45h;
         half tirCrystal = rain.innerGlint * _DropInnerGlint * 0.42h;
         half splashGrazing = rain.splashMask * (0.28h + outFresnel * 0.65h);
-        specLight += shAmbient * ((lowerSkyGlow + rain.edgeRim * 0.30h) * _DropRimBoost + tirCrystal + splashGrazing);
+        specLight += WindowDropAmbient(shAmbient) * ((lowerSkyGlow + rain.edgeRim * 0.30h) * _DropRimBoost + tirCrystal + splashGrazing);
     }
 
     return envColor + specLight;

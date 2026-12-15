@@ -168,7 +168,7 @@ public static class VRCRainWindowDemoBuilder
         string savePath = EditorUtility.SaveFilePanel(
             "导出 VRC Rain Window Release 安装包",
             defaultDir,
-            "VRCRainWindow_v1.0.2",
+            "VRCRainWindow_v1.0.3",
             "unitypackage");
 
         if (string.IsNullOrEmpty(savePath))
